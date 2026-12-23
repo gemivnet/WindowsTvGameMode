@@ -43,7 +43,7 @@ InitXInput()
 
 trayItems := [
     {label: "Toggle TV mode", callback: (*) => ToggleTvMode(), default: true},
-    {label: "Reload config",  callback: (*) => (TvConfigLoad(), Notify("Config reloaded", ""))}
+    {label: "Reload config",  callback: (*) => (TvConfigApply(), Notify("Config reloaded", ""))}
 ]
 TrayInit(APP_NAME, trayItems, ShowSettings, UpdaterCheckAndPrompt)
 UpdateTrayIcon()
