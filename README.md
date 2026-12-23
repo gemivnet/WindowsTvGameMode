@@ -134,9 +134,8 @@ Invoke-WebRequest -Uri "https://github.com/AutoHotkey/AutoHotkey/releases/downlo
 Expand-Archive -Path ahk.zip -DestinationPath ahk -Force
 
 # 2. Compile the installer (ISCC ships with Inno Setup 6)
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-    /DAppVersion=(Get-Content VERSION -Raw).Trim() `
-    /Odist installer\WindowsTvGameMode.iss
+$version = (Get-Content VERSION -Raw).Trim()
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=$version /Odist installer\WindowsTvGameMode.iss
 # -> dist\WindowsTvGameModeSetup.exe
 ```
 
