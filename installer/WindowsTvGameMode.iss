@@ -10,10 +10,11 @@
 #define AppPublisher  "gemivnet"
 #define AppExeName    "AutoHotkey64.exe"
 #define AppScript     "src\main.ahk"
+#define AppGuid       "9AD86FFB-CE19-4FD1-BB6D-0E1D21C27C79"
 #define AppURL        "https://github.com/gemivnet/WindowsTvGameMode"
 
 [Setup]
-AppId={{9AD86FFB-CE19-4FD1-BB6D-0E1D21C27C79}
+AppId={{{#AppGuid}}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
@@ -60,10 +61,12 @@ Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; Parameters: """{app}\{#AppScript}"""; WorkingDir: "{app}"; IconFilename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; ValueData: """{app}\{#AppExeName}"" ""{app}\{#AppScript}"""; Flags: uninsdeletevalue; Tasks: startupicon
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#AppName}"; ValueData: """{app}\{#AppExeName}"" ""{app}\{#AppScript}"""; Flags: uninsdeletevalue; Tasks: startupicon; Check: not IsSilentUpdate
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Parameters: """{app}\{#AppScript}"""; WorkingDir: "{app}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
+; The updater exits the app before Setup starts, so Restart Manager has nothing to restart: start it again here.
+Filename: "{app}\{#AppExeName}"; Parameters: """{app}\{#AppScript}"""; WorkingDir: "{app}"; Flags: nowait runasoriginaluser skipifnotsilent; Check: IsSilentUpdate
 
 ; -----------------------------------------------------------------------------
 ; Custom wizard pages
@@ -79,6 +82,22 @@ var
   AudioPage:    TInputQueryWizardPage;
   PlaynitePage: TInputFileWizardPage;
   GeneralPage:  TInputQueryWizardPage;
+  SilentUpdate: Boolean;
+
+function InitializeSetup(): Boolean;
+begin
+  // Read before anything is installed: Setup writes this key itself later on.
+  SilentUpdate := WizardSilent() and RegKeyExists(HKA,
+    'Software\Microsoft\Windows\CurrentVersion\Uninstall\{' + '{#AppGuid}' + '}_is1');
+  Result := True;
+end;
+
+// True for the in-app updater's run over an existing install. Setup remembers the tasks of the first
+// install, so without this every update turned "Start with Windows" back on after it was turned off.
+function IsSilentUpdate(): Boolean;
+begin
+  Result := SilentUpdate;
+end;
 
 function GetConfigDir(): String;
 begin
@@ -208,8 +227,11 @@ begin
     SetIniString('Audio', 'Role', 'all', cfg);
 
   if PlaynitePage.Values[0] <> '' then begin
-    SetIniString('Playnite', 'Launch',      'true', cfg);
-    SetIniString('Playnite', 'Path',        PlaynitePage.Values[0], cfg);
+    // A known path with Launch=false means it was switched off in Settings: leave it off.
+    if (GetIniString('Playnite', 'Launch', '', cfg) = '') or
+       (GetIniString('Playnite', 'Path', '', cfg) <> PlaynitePage.Values[0]) then
+      SetIniString('Playnite', 'Launch', 'true', cfg);
+    SetIniString('Playnite', 'Path', PlaynitePage.Values[0], cfg);
     if GetIniString('Playnite', 'CloseOnExit', '', cfg) = '' then
       SetIniString('Playnite', 'CloseOnExit', 'true', cfg);
   end else begin
@@ -219,6 +241,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then
+  // An update asks nothing, so it has nothing to write over an existing config.
+  if (CurStep = ssPostInstall) and not (IsSilentUpdate() and FileExists(GetConfigFile())) then
     WriteConfig();
 end;

@@ -13,16 +13,16 @@ TvConfigLoad() {
     if (FileExist(legacy) && !FileExist(APP_CONFIG_FILE))
         FileCopy(legacy, APP_CONFIG_FILE)
 
-    TvConfig["PollInterval"]     := Integer(ConfigRead("General", "PollInterval", "75"))
+    TvConfig["PollInterval"]     := ConfigReadInt("General", "PollInterval", 75, 10)
     TvConfig["ShowNotifications"]:= ConfigReadBool("General", "ShowNotifications", true)
-    TvConfig["HoldDurationMs"]   := Integer(ConfigRead("General", "HoldDurationMs", "0"))
+    TvConfig["HoldDurationMs"]   := ConfigReadInt("General", "HoldDurationMs", 0)
 
     TvConfig["MonitorSwitcher"] := ExpandEnv(ConfigRead("Tools", "MonitorSwitcher", ""))
     TvConfig["SoundVolumeView"] := ExpandEnv(ConfigRead("Tools", "SoundVolumeView", ""))
 
     TvConfig["TvProfile"]      := ExpandEnv(ConfigRead("Display", "TvProfile", ""))
     TvConfig["DesktopProfile"] := ExpandEnv(ConfigRead("Display", "DesktopProfile", ""))
-    TvConfig["SettleDelayMs"]  := Integer(ConfigRead("Display", "SettleDelayMs", "1500"))
+    TvConfig["SettleDelayMs"]  := ConfigReadInt("Display", "SettleDelayMs", 1500)
 
     TvConfig["TvDevice"]      := ConfigRead("Audio", "TvDevice", "")
     TvConfig["DesktopDevice"] := ConfigRead("Audio", "DesktopDevice", "")
@@ -31,6 +31,19 @@ TvConfigLoad() {
     TvConfig["PlayniteLaunch"]      := ConfigReadBool("Playnite", "Launch", true)
     TvConfig["PlaynitePath"]        := ExpandEnv(ConfigRead("Playnite", "Path", ""))
     TvConfig["PlayniteCloseOnExit"] := ConfigReadBool("Playnite", "CloseOnExit", true)
+}
+
+; A blank or mistyped number falls back to the default. Integer("") throws, which stopped the
+; app at every start, before its tray icon existed. SetTimer with 0 never polls, hence a minimum.
+ConfigReadInt(section, key, default, minimum := 0) {
+    val := Trim(ConfigRead(section, key, default))
+    return (IsInteger(val) && Integer(val) >= minimum) ? Integer(val) : default
+}
+
+; Re-reads config.ini and restarts the controller poll, whose interval may have changed.
+TvConfigApply() {
+    TvConfigLoad()
+    SetTimer PollController, TvConfig["PollInterval"]
 }
 
 ExpandEnv(str) {

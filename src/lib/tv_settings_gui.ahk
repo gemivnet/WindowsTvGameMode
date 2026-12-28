@@ -52,10 +52,18 @@ ShowSettings(*) {
     saveBtn := g.Add("Button", "xs y+15 w100 Default", "Save")
     cancelBtn := g.Add("Button", "x+10 w100", "Cancel")
     saveBtn.OnEvent("Click", (*) => TvSettingsSave(g))
-    cancelBtn.OnEvent("Click", (*) => g.Hide())
-    g.OnEvent("Close", (*) => g.Hide())
+    cancelBtn.OnEvent("Click", TvSettingsClose)
+    g.OnEvent("Close", TvSettingsClose)
     tvSettingsGui := g
     g.Show()
+}
+
+; Destroyed, not hidden: a hidden window came back with old values, and Save then wrote
+; them over a config.ini that had been edited and reloaded since.
+TvSettingsClose(*) {
+    global tvSettingsGui
+    tvSettingsGui.Destroy()
+    tvSettingsGui := ""
 }
 
 AddField(g, label) {
@@ -83,8 +91,8 @@ TvSettingsSave(g) {
     ConfigWrite("Playnite", "Path", data.PlaynitePath)
     ConfigWriteBool("Playnite", "CloseOnExit", data.PlayniteCloseOnExit ? true : false)
 
-    TvConfigLoad()
-    g.Hide()
+    TvConfigApply()
+    TvSettingsClose()
     Notify("Config saved", "")
 }
 
